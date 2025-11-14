@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel de Usuario - Tienda de Ropa Snoopy</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div id="debug-tiempo" style="
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    background: red;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    z-index: 3000;
+    font-family: monospace;
+  ">
+    Tiempo: 0s
+  </div>
+
+  <nav class="navbar">
+    <div class="container">
+      <div class="navbar-brand">
+        <i class="bi bi-shirt"></i>
+        <span>Tienda de Ropa Snoopy</span>
+      </div>
+      <div class="navbar-menu">
+        <span id="nombre-usuario">Cargando...</span>
+        <a href="logout.php" class="btn btn-outline">Cerrar Sesión</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <img src="assets/img/imagen.jpg?v=2" alt="Fondo de Snoopy" class="hero-image">
+    <div class="container">
+      <div class="user-header">
+        <h1>Panel de Control</h1>
+        <p>Bienvenido, <span id="nombre-bienvenida">usuario</span>!</p>
+      </div>
+
+      <div class="dashboard-cards">
+        <div class="card">
+          <div class="card-icon bg-blue">
+            <i class="bi bi-person-plus"></i>
+          </div>
+          <h3>Usuarios</h3>
+          <p>Administra cuentas de usuario</p>
+          <a href="listar_usuarios.html" class="btn btn-primary">Gestionar</a>
+        </div>
+        <div class="card">
+          <div class="card-icon bg-green">
+            <i class="bi bi-cart-plus"></i>
+          </div>
+          <h3>Productos</h3>
+          <p>Agrega, edita o elimina productos</p>
+          <a href="listar_productos.html" class="btn btn-primary">Gestionar</a>
+        </div>
+        <div class="card">
+          <div class="card-icon bg-orange">
+            <i class="bi bi-currency-dollar"></i>
+          </div>
+          <h3>Ventas</h3>
+          <p>Realiza o gestiona compras</p>
+          <a href="venta_productos.html" class="btn btn-primary">Comprar</a>
+        </div>
+        <div class="card">
+          <div class="card-icon bg-purple">
+            <i class="bi bi-envelope"></i>
+          </div>
+          <h3>Contacto</h3>
+          <p>Recibe o envía mensajes</p>
+          <a href="contacto.html" class="btn btn-primary">Mensaje</a>
+        </div>
+        <div class="card">
+          <div class="card-icon bg-gray">
+            <i class="bi bi-clock-history"></i>
+          </div>
+          <h3>Mis Compras</h3>
+          <p>Historial de tus pedidos</p>
+          <a href="historial_compras.html" class="btn btn-primary">Ver</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2025 Tienda de Ropa Snoopy. Todos los derechos reservados.</p>
+    </div>
+  </footer>
+
+  <div id="modal-overlay" class="modal-overlay" style="display: none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">Título</h3>
+        <button id="modal-close" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-message">
+        Mensaje del modal.
+      </div>
+      <div class="modal-footer" id="modal-footer">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const usuario = JSON.parse(localStorage.getItem('usuario'));
+    if (!usuario) {
+      alert('Debes iniciar sesión para acceder a esta página.');
+      window.location.href = 'login.html';
+    } else {
+      const nombreCorto = usuario.nombre_completo.split(' ')[0];
+      document.getElementById('nombre-usuario').textContent = nombreCorto;
+      document.getElementById('nombre-bienvenida').textContent = nombreCorto;
+    }
+
+    function showModal(title, message, onConfirm = null, showCancel = false) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').innerHTML = message;
+      document.getElementById('modal-overlay').style.display = 'flex';
+
+      const footer = document.getElementById('modal-footer');
+      footer.innerHTML = '';
+
+      if (onConfirm) {
+        const btnAceptar = document.createElement('button');
+        btnAceptar.className = 'btn btn-primary';
+        btnAceptar.textContent = 'Sí, continuar';
+        btnAceptar.onclick = () => {
+          onConfirm();
+          document.getElementById('modal-overlay').style.display = 'none';
+        };
+        footer.appendChild(btnAceptar);
+      }
+
+      if (showCancel) {
+        const btnCancel = document.createElement('button');
+        btnCancel.className = 'btn btn-outline';
+        btnCancel.textContent = 'No, cerrar sesión';
+        btnCancel.onclick = () => {
+          localStorage.removeItem('usuario');
+          localStorage.removeItem('ultimaActividad');
+          window.location.href = 'login.html';
+        };
+        footer.appendChild(btnCancel);
+      }
+
+      document.getElementById('modal-close').onclick = () => {
+        document.getElementById('modal-overlay').style.display = 'none';
+      };
+
+      document.addEventListener('click', (e) => {
+        const modal = document.querySelector('.modal');
+        if (!modal.contains(e.target) && e.target !== document.getElementById('modal-overlay')) {
+          document.getElementById('modal-overlay').style.display = 'none';
+        }
+      }, { once: true });
+    }
+
+    let inactividadTimer;
+    let advertenciaTimer;
+    let segundosTranscurridos = 0;
+
+    function reiniciarInactividad() {
+      clearTimeout(inactividadTimer);
+      clearTimeout(advertenciaTimer);
+
+      segundosTranscurridos = 0;
+      actualizarContador();
+
+      advertenciaTimer = setTimeout(() => {
+        showModal(
+          'Sesión a punto de expirar',
+          'Tu sesión se cerrará en 10 segundos por inactividad.<br>¿Deseas continuar?',
+          () => {
+            reiniciarInactividad();
+          },
+          true
+        );
+      }, 50000);
+
+      inactividadTimer = setTimeout(() => {
+        localStorage.removeItem('usuario');
+        localStorage.removeItem('ultimaActividad');
+        window.location.href = 'login.html';
+      }, 60000);
+    }
+
+    function actualizarContador() {
+      const debugElement = document.getElementById('debug-tiempo');
+      if (debugElement) {
+        debugElement.textContent = `Tiempo: ${segundosTranscurridos}s`;
+      }
+    }
+
+    setInterval(() => {
+      segundosTranscurridos++;
+      actualizarContador();
+    }, 1000);
+
+    const eventosUsuario = ['click', 'keydown', 'scroll', 'touchstart', 'mousemove'];
+    eventosUsuario.forEach(evento => {
+      document.addEventListener(evento, reiniciarInactividad, true);
+    });
+
+    reiniciarInactividad();
+
+    document.querySelectorAll('a[href="logout.php"]').forEach(link => {
+      link.addEventListener('click', () => {
+        localStorage.removeItem('usuario');
+        localStorage.removeItem('ultimaActividad');
+      });
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.location.pathname.includes('index.html')) {
+        setTimeout(() => {
+          showModal(
+            '¡Oferta Especial!',
+            '¡Obtén un 20% de descuento en tu primera compra! Regístrate hoy.',
+            null,
+            false
+          );
+        }, 3000);
+      }
+    });
+  </script>
+</body>
+</html>

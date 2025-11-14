@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mis Compras - Tienda de Ropa Snoopy</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      background-image: url('assets/img/imagen.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      background-repeat: no-repeat;
+    }
+    .compra-card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .compra-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .producto-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .acciones-producto {
+      display: flex;
+      gap: 8px;
+    }
+    .estado-recibido {
+      color: green;
+      font-weight: bold;
+    }
+    .estado-devolucion {
+      color: orange;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <div class="navbar-brand">
+        <i class="bi bi-shirt"></i>
+        <span>Tienda de Ropa Snoopy</span>
+      </div>
+      <div class="navbar-menu">
+        <span id="nombre-usuario">Cargando...</span>
+        <a href="logout.php" class="btn btn-outline">Cerrar Sesión</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="page-header">
+        <h1>Mis Compras</h1>
+        <a href="menu_usuario.html" class="btn btn-outline">← Regresar</a>
+      </div>
+
+      <div class="compras-lista" id="lista-compras">
+        <p>Cargando historial de compras...</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2025 Tienda de Ropa Snoopy. Todos los derechos reservados.</p>
+    </div>
+  </footer>
+
+  <div id="modal-overlay" class="modal-overlay" style="display: none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">Título</h3>
+        <button id="modal-close" class="modal-close">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-message"></div>
+      <div class="modal-footer">
+        <button id="modal-aceptar" class="btn btn-primary">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const usuario = JSON.parse(localStorage.getItem('usuario'));
+    if (!usuario) {
+      alert('Debes iniciar sesión.');
+      window.location.href = 'login.html';
+    } else {
+      document.getElementById('nombre-usuario').textContent = usuario.nombre_completo.split(' ')[0];
+    }
+
+    async function cargarCompras() {
+      const contenedor = document.getElementById('lista-compras');
+      try {
+        const res = await fetch(`http://localhost/tienda_ropa/api/index.php?path=ventas&usuario_id=${usuario.id}`);
+        const compras = await res.json();
+
+        if (compras.length === 0) {
+          contenedor.innerHTML = '<p class="text-center">No has realizado compras aún.</p>';
+          return;
+        }
+
+        contenedor.innerHTML = compras.map(c => `
+          <div class="compra-card">
+            <div class="compra-header">
+              <h3>Compra #${c.id}</h3>
+              <span class="fecha">${new Date(c.fecha).toLocaleDateString()}</span>
+            </div>
+            <div class="productos-lista">
+              ${c.productos.map(p => `
+                <div class="producto-item">
+                  <div>
+                    <strong>${p.nombre}</strong> (${p.cantidad} unidades)
+                    <div class="precio">Subtotal: $${(p.cantidad * p.precio_unitario).toFixed(2)}</div>
+                  </div>
+                  <div class="acciones-producto">
+                    ${p.estado === 'recibido' ? 
+                      '<span class="estado-recibido">✓ Recibido</span>' :
+                      `<button onclick="actualizarEstado(${c.id}, ${p.id}, 'recibido')" class="btn btn-success btn-sm">Recibido</button>`
+                    }
+                    ${p.estado === 'devolucion' ? 
+                      '<span class="estado-devolucion">🔄 Devolución solicitada</span>' :
+                      `<button onclick="actualizarEstado(${c.id}, ${p.id}, 'devolucion')" class="btn btn-warning btn-sm">Devolución</button>`
+                    }
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="compra-footer">
+              <strong>Total: $${parseFloat(c.total).toFixed(2)}</strong>
+              <span class="estado-compra">${c.estado_general || 'Activa'}</span>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        contenedor.innerHTML = '<p class="text-center error">Error al cargar historial.</p>';
+        console.error(err);
+      }
+    }
+
+    async function actualizarEstado(ventaId, productoId, nuevoEstado) {
+      try {
+        const res = await fetch(`http://localhost/tienda_ropa/api/index.php?path=actualizar_estado`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            venta_id: ventaId,
+            producto_id: productoId,
+            estado: nuevoEstado
+          })
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+          showModal('Éxito', data.mensaje || 'Estado actualizado.');
+          cargarCompras();
+        } else {
+          showModal('Error', data.error || 'No se pudo actualizar el estado.');
+        }
+      } catch (err) {
+        console.error('Error de red:', err);
+        showModal('Error', 'Error de conexión con el servidor.');
+      }
+    }
+
+    function showModal(title, message) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      document.getElementById('modal-overlay').style.display = 'flex';
+      document.getElementById('modal-aceptar').onclick = () => {
+        document.getElementById('modal-overlay').style.display = 'none';
+      };
+    }
+
+    document.getElementById('modal-close').onclick = () => {
+      document.getElementById('modal-overlay').style.display = 'none';
+    };
+
+    cargarCompras();
+  </script>
+</body>
+</html>
